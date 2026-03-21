@@ -1,36 +1,92 @@
+using System;
+using System.Windows.Forms;
+using progressquest.Forms;
+
 namespace progressquest
 {
     internal static class Program
     {
-        /// <summary>
-        ///  The main entry point for the application.
-        /// </summary>
         [STAThread]
         static void Main()
         {
-                // To customize application configuration such as set high DPI settings or default font,
-                // see https://aka.ms/applicationconfiguration.
-                // Added: support a test command to load a legacy .pq file and print parsed output.
-                var args = Environment.GetCommandLineArgs();
-                if (args.Length >= 3 && args[1] == "--test-load")
-                {
-                    string path = args[2];
-                    try
-                    {
-                        var c = SaveGameManager.LoadGame(path);
-                        Console.WriteLine("Loaded character from: " + path);
-                        var json = System.Text.Json.JsonSerializer.Serialize(c, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
-                        Console.WriteLine(json);
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine("Test load failed: " + ex.Message);
-                    }
-                    return;
-                }
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            Application.SetHighDpiMode(HighDpiMode.SystemAware);
 
-                ApplicationConfiguration.Initialize();
-                Application.Run(new FrontForm());
+            // Show front form
+            using (var frontForm = new FrontForm())
+            {
+                DialogResult result = frontForm.ShowDialog();
+                
+                if (result == DialogResult.OK)
+                {
+                    // New Character
+                    StartNewCharacter();
+                }
+                else if (result == DialogResult.Retry)
+                {
+                    // Load Game - file already selected in OpenDialog
+                    string saveFile = frontForm.OpenDialog1.FileName;
+                    StartGameWithSave(saveFile);
+                }
+                else if (result == DialogResult.Yes)
+                {
+                    // Select Realm
+                    using (var serverSelectForm = new ServerSelectForm())
+                    {
+                        if (serverSelectForm.Go())
+                        {
+                            // Start game with selected server
+                            StartGameWithServer(serverSelectForm.SelectedServer, serverSelectForm.SelectedHost);
+                        }
+                    }
+                }
+                // Cancel: Exit application - do nothing, just let it close
+            }
+        }
+
+        private static void StartNewCharacter()
+        {
+            using (var newCharForm = new NewCharacterForm())
+            {
+                if (newCharForm.Go())
+                {
+                    // Character created, start game with character data
+                    StartGame(newCharForm);
+                }
+            }
+        }
+
+        private static void StartGameWithSave(string saveFile)
+        {
+            using (var mainForm = new MainForm())
+            {
+                mainForm.LoadGame(saveFile);
+                Application.Run(mainForm);
+            }
+        }
+
+        private static void StartGameWithServer(string serverName, string serverHost)
+        {
+            // TODO: Implement online game with server synchronization
+            // For now, start offline game
+            using (var newCharForm = new NewCharacterForm())
+            {
+                if (newCharForm.Go())
+                {
+                    StartGame(newCharForm);
+                }
+            }
+        }
+
+        private static void StartGame(NewCharacterForm newCharForm)
+        {
+            using (var mainForm = new MainForm())
+            {
+                // 传递角色数据到 GameState
+                mainForm.SetCharacterData(newCharForm);
+                Application.Run(mainForm);
+            }
         }
     }
 }
